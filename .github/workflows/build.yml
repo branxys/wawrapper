@@ -5,10 +5,10 @@ on:
     branches: [ main, master ]
     tags: [ 'v*' ]
   pull_request:
-  workflow_dispatch:   # lets you press "Run workflow" manually
+  workflow_dispatch:
 
 permissions:
-  contents: write      # needed to attach the APK to a release
+  contents: write
 
 jobs:
   build:
@@ -21,7 +21,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-            - name: Accept Android SDK licenses
+      - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - uses: gradle/actions/setup-gradle@v4

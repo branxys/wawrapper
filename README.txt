@@ -15,3 +15,10 @@ BUILD ON GITHUB (no Android Studio needed)
  - The workflow in .github/workflows/build.yml runs automatically.
  - Download the APK: repo > Actions > latest run > Artifacts > WA-Web-apk.
  - Tag a version (git tag v1.0 && git push --tags) to also get the APK on the Releases page.
+
+NOTES (v1.1)
+ - Hamburger (top-left) opens Settings full screen; Back / the arrow closes it.
+ - Bottom glass dock: Chats, Calls, Stories (status). Only shown on the main lists.
+ - Calls open in their own full-screen window; Back sends the app to the background WITHOUT ending the call.
+ - Browser masking: mask.js (JS) + client-hints/X-Requested-With masking (MainActivity.maskNetworkIdentity).
+ - Debug: chrome://inspect > the WebView > Console: __waDebug()  and  __waDump()

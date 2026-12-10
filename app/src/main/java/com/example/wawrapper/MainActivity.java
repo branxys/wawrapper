@@ -5,13 +5,16 @@ import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
@@ -23,6 +26,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -44,6 +50,9 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         hookJs = readAsset("hook.js");
 
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true);   // chrome://inspect (debug builds only)
+        }
         web = new WebView(this);
         web.setLayoutParams(new ViewGroup.LayoutParams(-1, -1));
         setContentView(web);
@@ -63,20 +72,39 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        String ua = s.getUserAgentString()
-                .replaceAll("\\(.*?\\)", "(X11; Linux x86_64)")
-                .replace("; wv", "")
-                .replace("Version/4.0 ", "")
-                .replace(" Mobile", "");
+        String def = s.getUserAgentString();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("Chrome/(\\d+)[\\d.]*").matcher(def);
+        int major = 0;
+        String ver = "124.0.0.0";
+        if (m.find()) {
+            major = Integer.parseInt(m.group(1));
+            if (major >= 100) ver = m.group().substring("Chrome/".length());
+        }
+        if (major < 100) {
+            Toast.makeText(this, "Your Android System WebView is outdated (Chrome " + major
+                    + "). Update it in the Play Store.", Toast.LENGTH_LONG).show();
+        }
+        String ua = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/"
+                + ver + " Safari/537.36";
         s.setUserAgentString(ua);
 
         web.addJavascriptInterface(new NotificationBridge(this), "AndroidBridge");
 
+        // Look and feel: dark background (no white flash), no scrollbars, hardware rendering
+        web.setBackgroundColor(Color.parseColor("#0F1419"));
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+
+        // Run hook.js BEFORE WhatsApp's own scripts start (needed for the notification
+        // and theme hooks to take effect). Falls back to onPageFinished on old WebViews.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(web, hookJs,
+                    java.util.Collections.singleton("https://web.whatsapp.com"));
+        }
+
         web.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageStarted(WebView v, String url, android.graphics.Bitmap f) {
-                v.evaluateJavascript(hookJs, null);
-            }
             @Override
             public void onPageFinished(WebView v, String url) {
                 v.evaluateJavascript(hookJs, null);
@@ -218,7 +246,12 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
-        else moveTaskToBack(true); // keep running in background instead of closing
+        // Let the page close the open chat first; otherwise go to the background.
+        web.evaluateJavascript("(window.__waBack ? window.__waBack() : false)", value -> {
+            if (!"true".equals(value)) {
+                if (web.canGoBack()) web.goBack();
+                else moveTaskToBack(true);
+            }
+        });
     }
 }

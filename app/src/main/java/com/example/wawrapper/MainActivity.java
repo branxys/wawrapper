@@ -90,12 +90,11 @@ public class MainActivity extends Activity {
 
         web.addJavascriptInterface(new NotificationBridge(this), "AndroidBridge");
 
-        // Look and feel: dark background (no white flash), no scrollbars, hardware rendering
+        // Look and feel: dark background (no white flash), no scrollbars
         web.setBackgroundColor(Color.parseColor("#0F1419"));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
-        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
 
         // Run hook.js BEFORE WhatsApp's own scripts start (needed for the notification
         // and theme hooks to take effect). Falls back to onPageFinished on old WebViews.
